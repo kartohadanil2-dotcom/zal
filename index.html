@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Зал по дням</title>
+<meta name="claude:search" content="Мобильное приложение для тренировок в зале по дням недели. Каталог упражнений с техникой, подсказками и ссылками на ролики с таймкодами, план на неделю, отметки подходов и журнал тренировок. Тёмная тема, крупные кнопки под телефон.">
+<style>
+:root{--bg:#111315;--card:#1b1e21;--line:#2a2e33;--fg:#eef0f2;--mut:#8b939c;--acc:#c8f560;--acc2:#1f2a0c;--warn:#ff8a65}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(90px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:4px 0 2px}h2{font-size:19px;margin:22px 0 10px}h3{font-size:16px;margin:16px 0 6px}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.ex{display:flex;align-items:center;gap:12px;cursor:pointer}
+.ex .n{width:30px;height:30px;border-radius:50%;background:var(--acc2);color:var(--acc);display:grid;place-items:center;font-weight:700;flex:none}
+.ex .t{flex:1;min-width:0}.ex .t b{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:13px;padding:3px 10px;border-radius:20px;background:var(--line);color:var(--fg)}
+.chip.main{background:var(--acc2);color:var(--acc)}
+button,select,input{font:inherit;color:var(--fg)}
+button{background:var(--line);border:none;border-radius:10px;padding:10px 14px;cursor:pointer}
+button.acc{background:var(--acc);color:#111;font-weight:700}
+button.sm{padding:6px 10px;font-size:14px}
+button:disabled{opacity:.35}
+select,input{background:#0c0e10;border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+input[type=number]{width:76px;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0c0e10ee;backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border-radius:0;padding:12px 4px;color:var(--mut);font-size:13px}
+nav button.on{color:var(--acc)}
+nav button i{display:block;font-style:normal;font-size:20px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mut);font-size:14px}
+.warn{color:var(--warn)}
+#modal{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:auto;display:none}
+#modal.on{display:block}
+#modal .inner{max-width:640px;margin:0 auto;padding:14px 16px 100px}
+ol.steps{padding-left:22px;margin:6px 0}ol.steps li{margin:4px 0}
+.src{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px}
+.src a{color:var(--acc)}
+.set{display:grid;grid-template-columns:28px 1fr 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.set input{width:100%}
+.set .ok{width:40px;height:40px;border-radius:10px;padding:0;font-size:18px}
+.set .ok.on{background:var(--acc);color:#111}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--acc)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="modal"><div class="inner" id="mi"></div></div>
+<nav id="nav">
+  <button data-t="today"><i>◉</i>Сегодня</button>
+  <button data-t="week"><i>▦</i>Неделя</button>
+  <button data-t="cat"><i>⌕</i>Каталог</button>
+  <button data-t="log"><i>☰</i>Журнал</button>
+</nav>
+<script src="katalog.js"></script>
+<script src="katalog-baza.js"></script>
+<script>
+// ---------- справочники ----------
+const GR={grud:'Грудь',del_pered:'Передняя дельта',del_sred:'Средняя дельта',triceps:'Трицепс',
+ shirokie:'Широчайшие',verh_spiny:'Верх спины',trapecii:'Трапеции',del_zad:'Задняя дельта',biceps:'Бицепс',predplechya:'Предплечья',razgibateli:'Разгибатели спины',
+ kvadricepsy:'Квадрицепсы',zad_bedra:'Задняя поверхность бедра',yagodicy:'Ягодицы',privod:'Приводящие бедра',otvod:'Отводящие бедра',ikry:'Икры',kor:'Мышцы корпуса'};
+const DN=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const DN_SHORT=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const DEF_DAYS=[
+ {id:'A',wd:1,name:'Грудь, плечи, трицепс',groups:['grud','del_pered','del_sred','triceps'],items:[]},
+ {id:'B',wd:3,name:'Спина, бицепс',groups:['shirokie','verh_spiny','trapecii','del_zad','biceps','predplechya','razgibateli'],items:[]},
+ {id:'C',wd:5,name:'Ноги, корпус',groups:['kvadricepsy','zad_bedra','yagodicy','privod','otvod','ikry','kor'],items:[]}];
+const K=[...(window.KATALOG||[]),...(window.KATALOG_BAZA||[])];const byId=Object.fromEntries(K.map(x=>[x.id,x]));
+
+// ---------- хранение на устройстве ----------
+const KEY='zal_v1';
+let S=JSON.parse(localStorage.getItem(KEY)||'null');
+if(!S)S={days:DEF_DAYS,sessions:[],my:{},tab:'today'};
+// если дни пустые — раскладываем каталог по основной группе, не больше 2 упражнений на группу
+if(S.days.every(d=>!d.items.length)){const cnt={};
+  for(const x of K){if((cnt[x.gruppa]=(cnt[x.gruppa]||0)+1)>2)continue;const d=S.days.find(d=>d.groups.includes(x.gruppa));if(d)d.items.push(x.id)}}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tc=s=>{s=Math.max(0,Math.round(s||0));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const today=()=>new Date().toISOString().slice(0,10);
+const nm=id=>byId[id]?byId[id].nazvanie:'(удалено из каталога)';
+const active=()=>S.sessions.find(s=>!s.done);
+
+// ---------- экраны ----------
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
+  ({today:vToday,week:vWeek,cat:vCat,log:vLog})[S.tab]();save();scrollTo(0,0);
+}
+function exRow(id,i,extra=''){const x=byId[id];
+  return `<div class="card ex" onclick="openEx('${id}')"><div class="n">${i+1}</div><div class="t"><b>${esc(nm(id))}</b>
+  <span class="mut">${x?esc(GR[x.gruppa]||'')+' · '+esc(x.oborud||''):''}</span>${extra}</div><span class="mut">›</span></div>`}
+function noEx(groups){return `<div class="empty">Для групп «${groups.map(g=>GR[g]).join(', ')}» пока нет подтверждённых упражнений. Каталог пополнится после разбора роликов автора.</div>`}
+
+function vToday(){
+  const wd=new Date().getDay();const a=active();
+  let d=a?S.days.find(x=>x.id===a.day):S.days.find(x=>x.wd===wd);
+  let h=`<div class="mut">${DN[wd]}, ${new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</div>`;
+  if(!d){
+    const next=[1,2,3,4,5,6,7].map(k=>(wd+k)%7).map(w=>S.days.find(x=>x.wd===w)).find(Boolean);
+    h+=`<h1>День отдыха</h1>`;
+    if(next)h+=`<div class="card"><div class="mut">Ближайшая тренировка — ${DN[next.wd].toLowerCase()}</div><b>${esc(next.name)}</b>
+      <div class="chips">${next.groups.map(g=>`<span class="chip">${GR[g]}</span>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><button onclick="startDay('${next.id}')">Тренироваться сегодня</button><button onclick="go('week')">Открыть неделю</button></div></div>`;
+    $('#app').innerHTML=h;return;
+  }
+  h+=`<h1>${esc(d.name)}</h1><div class="chips">${d.groups.map(g=>`<span class="chip main">${GR[g]}</span>`).join('')}</div>`;
+  if(a){const tot=a.items.reduce((n,i)=>n+i.sets.length,0),dn=a.items.reduce((n,i)=>n+i.sets.filter(s=>s.ok).length,0);
+    h+=`<div class="card"><b>Тренировка идёт</b> <span class="mut">· начата ${new Date(a.start).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span>
+    <div class="mut">Выполнено подходов: ${dn} из ${tot}${a.last?` · остановились на «${esc(nm(a.last))}»`:''}</div><div class="bar"><i style="width:${tot?dn/tot*100:0}%"></i></div>
+    <div class="row" style="margin-top:10px"><button class="acc" onclick="finish()">Завершить тренировку</button><button onclick="cancelS()">${window.__cx?'Точно отменить? Нажмите ещё раз':'Отменить'}</button></div></div>`;
+    h+=a.items.map((it,i)=>exRow(it.ex,i,`<span class="mut"> · ${it.sets.filter(s=>s.ok).length}/${it.sets.length} подх.</span>`)).join('')||noEx(d.groups);
+  }else{
+    const doneToday=S.sessions.find(s=>s.done&&s.date===today()&&s.day===d.id);
+    if(doneToday)h+=`<div class="card">✓ Сегодняшняя тренировка завершена. <a href="#" style="color:var(--acc)" onclick="go('log');return false">Журнал</a></div>`;
+    h+=d.items.length?`<button class="acc" style="width:100%;margin:8px 0" onclick="startDay('${d.id}')">Начать тренировку</button>`+d.items.map((id,i)=>exRow(id,i)).join(''):noEx(d.groups);
+  }
+  $('#app').innerHTML=h;
+}
+function startDay(id){const d=S.days.find(x=>x.id===id);
+  S.sessions.push({id:Date.now(),day:d.id,dayName:d.name,date:today(),start:Date.now(),done:false,
+    items:d.items.map(ex=>{const prev=lastSets(ex);return{ex,name:nm(ex),sets:(prev||[{w:'',r:''},{w:'',r:''},{w:'',r:''}]).map(s=>({w:s.w,r:s.r,ok:false}))}})});
+  S.tab='today';render()}
+function lastSets(ex){for(let i=S.sessions.length-1;i>=0;i--){const it=S.sessions[i].done&&S.sessions[i].items.find(x=>x.ex===ex);if(it)return it.sets}return null}
+function finish(){const a=active();if(!a)return;a.done=true;a.end=Date.now();render()}
+function cancelS(){if(!window.__cx){window.__cx=1;render();setTimeout(()=>{window.__cx=0;render()},4000);return}window.__cx=0;S.sessions=S.sessions.filter(s=>s!==active());render()}
+
+function vWeek(){
+  let h=`<h1>Неделя</h1><div class="mut">Перенесите день, поменяйте порядок или замените упражнение. История завершённых тренировок не меняется.</div>`;
+  if(window.RASPISANIE_AVTORA){const r=RASPISANIE_AVTORA;h+=`<div class="card"><b>Расписание автора</b><div>${esc(r.opisanie)}</div>${srcHtml(r.istochnik)}</div>`}
+  if((window.TRENIROVKI_AVTORA||[]).length)h+=`<h2>Тренировки автора</h2>`+TRENIROVKI_AVTORA.map(t=>`<details class="card"><summary><b>${esc(t.n)}</b> <span class="mut">· ${esc(t.src.data)}</span></summary><ol class="steps">${t.u.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${srcHtml(t.src)}</details>`).join('');
+  for(const d of S.days){
+    h+=`<div class="card"><div class="row"><select onchange="setWd('${d.id}',this.value)">${DN.map((n,i)=>`<option value="${i}" ${i===d.wd?'selected':''}>${n}</option>`).join('')}</select></div>
+    <h3>${esc(d.name)}</h3><div class="chips">${d.groups.map(g=>`<span class="chip">${GR[g]}</span>`).join('')}</div>`;
+    h+=d.items.map((id,i)=>`<div class="row" style="margin:6px 0"><span style="flex:3">${i+1}. ${esc(nm(id))}</span>
+      <button class="sm" ${i?'':'disabled'} onclick="mv('${d.id}',${i},-1)">↑</button><button class="sm" ${i<d.items.length-1?'':'disabled'} onclick="mv('${d.id}',${i},1)">↓</button>
+      <button class="sm" onclick="replace('${d.id}',${i})">⇄</button><button class="sm" onclick="rm('${d.id}',${i})">✕</button></div>`).join('')||`<div class="mut">Упражнений нет</div>`;
+    h+=`<button class="sm" style="margin-top:8px" onclick="S.addTo='${d.id}';go('cat')">+ Добавить из каталога</button></div>`;
+  }
+  // обзор групп
+  h+=`<h2>Какие группы в какие дни</h2><table><tr><th>Группа</th><th>Основная</th><th>Вспомогательная</th></tr>`;
+  const miss=[];
+  for(const g in GR){const m=[],s=[];
+    for(const d of S.days)for(const id of d.items){const x=byId[id];if(!x)continue;
+      if(x.gruppa===g&&!m.includes(DN_SHORT[d.wd]))m.push(DN_SHORT[d.wd]);
+      if((x.dop||[]).includes(g)&&!s.includes(DN_SHORT[d.wd]))s.push(DN_SHORT[d.wd])}
+    if(!K.some(x=>x.gruppa===g))miss.push(GR[g]);
+    h+=`<tr><td>${GR[g]}</td><td>${m.join(', ')||'—'}</td><td class="mut">${s.join(', ')||'—'}</td></tr>`}
+  h+=`</table><h2>Покрытие каталога</h2><div class="mut">Упражнений в каталоге: ${K.length}</div>`;
+  if(miss.length)h+=`<div class="empty" style="margin-top:8px"><span class="warn">Для этих групп пока нет подтверждённого упражнения:</span> ${miss.join(', ')}</div>`;
+  $('#app').innerHTML=h;
+}
+function setWd(id,v){S.days.find(d=>d.id===id).wd=+v;render()}
+function mv(id,i,k){const a=S.days.find(d=>d.id===id).items;[a[i],a[i+k]]=[a[i+k],a[i]];render()}
+function rm(id,i){S.days.find(d=>d.id===id).items.splice(i,1);render()}
+function replace(id,i){const d=S.days.find(x=>x.id===id),cur=byId[d.items[i]];
+  const opts=K.filter(x=>cur&&x.gruppa===cur.gruppa&&x.id!==cur.id);
+  modal(`<button onclick="closeM()">← Назад</button><h2>Замена: ${esc(nm(d.items[i]))}</h2>`+
+   (opts.map(x=>`<div class="card ex" onclick="doRep('${id}',${i},'${x.id}')"><div class="t"><b>${esc(x.nazvanie)}</b><span class="mut">${esc(x.oborud||'')}</span></div></div>`).join('')
+    ||`<div class="empty">В каталоге нет другого проверенного упражнения для группы «${cur?GR[cur.gruppa]:''}».</div>`))}
+function doRep(id,i,ex){S.days.find(d=>d.id===id).items[i]=ex;closeM();render()}
+
+function vCat(){
+  const q=(S.q||'').toLowerCase(),g=S.fg||'',o=S.fo||'';
+  const ob=[...new Set(K.map(x=>x.oborud).filter(Boolean))].sort();
+  const list=K.filter(x=>(!q||x.nazvanie.toLowerCase().includes(q))&&(!g||x.gruppa===g||(x.dop||[]).includes(g))&&(!o||x.oborud===o));
+  let h=`<h1>Каталог</h1>${S.addTo?`<div class="card">Добавление в день: <b>${esc(S.days.find(d=>d.id===S.addTo).name)}</b> <button class="sm" onclick="S.addTo=null;render()">Отмена</button></div>`:''}
+  <input id="q" placeholder="Поиск по названию" value="${esc(S.q||'')}" oninput="S.q=this.value;vCatList()">
+  <div class="row" style="margin-top:8px"><select onchange="S.fg=this.value;render()"><option value="">Все мышцы</option>${Object.entries(GR).map(([k,v])=>`<option value="${k}" ${k===g?'selected':''}>${v}</option>`).join('')}</select>
+  <select onchange="S.fo=this.value;render()"><option value="">Любое оборудование</option>${ob.map(v=>`<option ${v===o?'selected':''}>${esc(v)}</option>`).join('')}</select></div><div id="cl"></div>`;
+  $('#app').innerHTML=h;vCatList();
+}
+function vCatList(){const q=(S.q||'').toLowerCase(),g=S.fg||'',o=S.fo||'';
+  const list=K.filter(x=>(!q||x.nazvanie.toLowerCase().includes(q))&&(!g||x.gruppa===g||(x.dop||[]).includes(g))&&(!o||x.oborud===o));
+  $('#cl').innerHTML=list.map(x=>`<div class="card ex" onclick="openEx('${x.id}')"><div class="t"><b>${esc(x.nazvanie)}</b><span class="mut">${esc(GR[x.gruppa]||'')} · ${esc(x.oborud||'')}</span></div>
+   ${S.addTo?`<button class="sm acc" onclick="event.stopPropagation();addEx('${x.id}')">+</button>`:''}</div>`).join('')
+   ||`<div class="empty" style="margin-top:10px">${K.length?'Ничего не найдено.':'Каталог пока пуст: ролики автора ещё не разобраны. Карточки появятся после обработки видео.'}</div>`;save()}
+function addEx(ex,dayId){const d=S.days.find(x=>x.id===(dayId||S.addTo));if(!d.items.includes(ex))d.items.push(ex);S.addTo=null;closeM();S.tab='week';render()}
+
+function vLog(){
+  const done=S.sessions.filter(s=>s.done).slice().reverse();
+  $('#app').innerHTML=`<h1>Журнал</h1>`+(done.map(s=>`<div class="card"><b>${new Date(s.start).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</b>
+   <div class="mut">${esc(s.dayName)}</div>${s.items.map(it=>{const ok=it.sets.filter(x=>x.ok);return ok.length?`<div style="margin-top:6px">${esc(it.name)}: <span class="mut">${ok.map(x=>(x.w||'—')+' кг × '+(x.r||'—')).join(', ')}</span></div>`:''}).join('')}</div>`).join('')
+   ||`<div class="empty">Завершённых тренировок пока нет.</div>`);
+}
+
+// ---------- карточка упражнения ----------
+function srcHtml(s,i){if(!s)return'';return `<div class="card src"><div><b>${esc(s.nik||'@feliks_kasimov')}</b> · ${esc(s.data||'')}${s.element&&s.element!=1?` · видео ${s.element} в карусели`:''}
+  <div class="mut">Фрагмент ${tc(s.s)}–${tc(s.e)}</div></div><a href="${esc(s.ssylka)}" target="_blank" rel="noopener">Смотреть с ${tc(s.s)} ↗</a></div>`}
+function openEx(id){const x=byId[id];if(!x)return;const a=active();const it=a&&a.items.find(i=>i.ex===id);
+  if(it){a.last=id;save()}
+  let h=`<button onclick="closeM();render()">← Назад</button><h1 style="margin-top:12px">${esc(x.nazvanie)}</h1>
+  <div class="chips"><span class="chip main">${esc(GR[x.gruppa]||'')}</span>${(x.dop||[]).map(g=>`<span class="chip">${GR[g]}</span>`).join('')}<span class="chip">${esc(x.oborud||'')}</span></div>`;
+  if(it){h+=`<h2>Подходы</h2><div class="set mut" style="font-size:13px"><span>#</span><span>Вес, кг</span><span>Повторы</span><span></span></div>`+
+    it.sets.map((s,k)=>`<div class="set"><span class="mut">${k+1}</span><input type="number" inputmode="decimal" value="${esc(s.w)}" onchange="setV('${id}',${k},'w',this.value)">
+      <input type="number" inputmode="numeric" value="${esc(s.r)}" onchange="setV('${id}',${k},'r',this.value)"><button class="ok ${s.ok?'on':''}" onclick="tog('${id}',${k})">✓</button></div>`).join('')+
+    `<div class="row"><button class="sm" onclick="addSet('${id}')">+ подход</button><button class="sm" ${it.sets.length>1?'':'disabled'} onclick="delSet('${id}')">− подход</button></div>`}
+  h+=`<h2>Исходное положение</h2><ol class="steps">${(x.ishodnoe||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
+  <h2>Движение</h2><ol class="steps">${(x.dvizhenie||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`;
+  if((x.podskazki||[]).length)h+=`<h2>Подсказки автора</h2>`+x.podskazki.map(p=>`<div class="card">${p.oshibka?'<b class="warn">Ошибка: </b>':''}${esc(p.t)}
+     ${x.istochniki[p.src]?`<div class="mut">фрагмент ${tc(x.istochniki[p.src].s)}–${tc(x.istochniki[p.src].e)}</div>`:''}</div>`).join('');
+  if((x.sovety||[]).length)h+=`<h2>Советы по технике</h2>`+x.sovety.map(p=>`<div class="card">${p.oshibka?'<b class="warn">Ошибка: </b>':''}${esc(p.t)}</div>`).join('');
+  const my=S.my[id]||{};
+  h+=`<h2>Нагрузка</h2>`+(x.nagruzka?`<div class="card">${esc(x.nagruzka.podhody)} подх. × ${esc(x.nagruzka.povt)} повт., отдых ${esc(x.nagruzka.otdyh)}<div class="mut">Источник: ${esc(x.nagruzka.istochnik)}</div></div>`:
+    `<div class="mut">Автор не называл подходы и повторения. Впишите свои:</div>`)+
+    `<div class="row" style="margin-top:6px"><input placeholder="Подходы" value="${esc(my.p||'')}" onchange="myL('${id}','p',this.value)"><input placeholder="Повторы" value="${esc(my.r||'')}" onchange="myL('${id}','r',this.value)"><input placeholder="Отдых" value="${esc(my.o||'')}" onchange="myL('${id}','o',this.value)"></div>`;
+  if((x.varianty||[]).length)h+=`<h2>Варианты</h2><ul>${x.varianty.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`;
+  if(x.baza)h+=`<div class="mut" style="margin-top:14px">Базовое упражнение (общая техника, не из роликов автора).</div>`;
+  else h+=`<h2>Демонстрация</h2><div class="mut">Видео открывается в Instagram, нужен интернет.</div>`+(x.istochniki||[]).map(srcHtml).join('');
+  h+=`<h2>Добавить в день</h2><div class="row">${S.days.map(d=>`<button class="sm" onclick="addEx('${id}','${d.id}')">${DN_SHORT[d.wd]}</button>`).join('')}</div>`;
+  modal(h)}
+function cur(id){return active().items.find(i=>i.ex===id)}
+function setV(id,k,f,v){cur(id).sets[k][f]=v;save()}
+function tog(id,k){const s=cur(id).sets[k];s.ok=!s.ok;save();openEx(id)}
+function addSet(id){const st=cur(id).sets,l=st[st.length-1]||{};st.push({w:l.w||'',r:l.r||'',ok:false});save();openEx(id)}
+function delSet(id){cur(id).sets.pop();save();openEx(id)}
+function myL(id,f,v){(S.my[id]=S.my[id]||{})[f]=v;save()}
+function modal(h){$('#mi').innerHTML=h;$('#modal').classList.add('on');$('#modal').scrollTop=0}
+function closeM(){$('#modal').classList.remove('on')}
+function go(t){S.tab=t;closeM();render()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
